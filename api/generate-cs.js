@@ -47,7 +47,7 @@ export default async function handler(req, res) {
     }
 
     const aiEndpoint = process.env.AI_ENDPOINT || 'https://rnrbmqc.abc-tunnel.us/v1/chat/completions';
-    const aiApiKey = process.env.XOFTWARE_API_KEY || process.env.AI_API_KEY || '';
+    const aiApiKey = process.env.NINEROUTER_API_KEY || process.env.ROUTER_API_KEY || process.env.AI_API_KEY || '';
     const aiModel = process.env.AI_MODEL || 'Vitalwounds';
 
     const g = (pattern) => { const m = prompt.match(pattern); return m ? m[1].trim() : ''; };
