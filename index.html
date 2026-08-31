@@ -558,7 +558,18 @@ CRITICAL REQUIREMENT (FOR ROLEPLAY ACCEPTANCE):
                 const response = await fetch('/api/generate-cs', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ prompt })
+                    body: JSON.stringify({
+                        icName,
+                        age,
+                        dob,
+                        pob,
+                        language,
+                        vibe,
+                        job,
+                        plot,
+                        ending,
+                        prompt
+                    })
                 });
 
                 if (!response.ok) {

@@ -2,37 +2,74 @@ export const config = {
   maxDuration: 60,
 };
 
+// 1. Unicode & Watermark Cleanser (Layer A - based on guillaumemeyer/watermarks-remover)
+function cleanWatermarksAndUnicode(text) {
+  if (!text) return '';
+
+  // Hapus invisible code points & zero-width tokens steganography (Anthropic/OpenAI watermark chars)
+  const stripRegex = /[\u00AD\u034F\u061C\u115F\u1160\u17B4\u17B5\u180B-\u180F\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF\uFE00-\uFE0F\u3164\uFFA0\uFFF9-\uFFFB]/g;
+  let cleaned = text.replace(stripRegex, '');
+
+  // Normalisasi spasi homoglyph exotic jadi space ASCII biasa (0x0020)
+  const spaceHomoglyphs = /[\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]/g;
+  cleaned = cleaned.replace(spaceHomoglyphs, ' ');
+
+  // Normalisasi quote/kutip miring AI jadi quote normal
+  cleaned = cleaned.replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, '"');
+
+  // Hapus bullet point / formatting sisa markdown kalau ada
+  cleaned = cleaned.replace(/^[\s*#-]+(?=[A-Za-z0-9])/gm, '');
+
+  // Bersihkan sisa section header khas AI (Masa Kecil:, Background:, Profil:, etc.)
+  cleaned = cleaned.replace(/^(Masa Kecil|Early Life|Background|Profil|Nama|Umur|Tujuan|Ending|Bab \d+|Chapter \d+):[\s]*/gmi, '');
+
+  // Rapikan spasi berulang & multi newline berlebihan
+  cleaned = cleaned.replace(/[ \t]+/g, ' ');
+  cleaned = cleaned.replace(/\n\s*\n\s*\n+/g, '\n\n');
+
+  return cleaned.trim();
+}
+
 function buildSystemPrompt(language, vibe) {
-  const langMap = {
-    indonesian: 'Write the ENTIRE story in Indonesian (Bahasa Indonesia). Use natural conversational Indonesian.',
-    english: 'Write the ENTIRE story in English. Use natural conversational English.',
-    italian: 'Write the ENTIRE story in Italian. Use natural conversational Italian.'
-  };
-  const langInstr = langMap[language] || langMap.english;
-  const vibeInstr = vibe === 'good'
-    ? 'The story ends on a positive, uplifting note. Focus on redemption, growth, and hope.'
-    : 'The story takes a dark, tragic turn. Focus on struggle, loss, and harsh realities.';
+  const isIndo = language === 'indonesian';
+  const isItalian = language === 'italian';
 
-  return `You are a professional fiction ghostwriter. Your job is to write compelling character life stories that read as if written by a human author.
+  if (isIndo) {
+    return `Kamu adalah seorang penulis cerita fiksi profesional (ghostwriter). Tugasmu adalah menuliskan riwayat hidup (Character Story) untuk karakter GTA SAMP Roleplay dalam BAHASA INDONESIA PENUH.
 
-CRITICAL RULES:
-1. VARY sentence structure constantly. Mix short punchy sentences with longer flowing ones.
-2. Use CONTRACTIONS naturally: don't, can't, won't, it's, there's, they'd.
-3. Include minor IMPERFECTIONS: occasional sentence fragments. Start sentences with "And" or "But".
-4. VARY paragraph length: some 1-2 sentences, some 4-6 sentences.
-5. Use TRANSITIONAL PHRASES: "The thing is,", "Look,", "Here's the deal,", "What nobody tells you is,".
-6. Include SENSORY DETAILS: smells, sounds, textures, weather, temperature.
-7. EMOTIONAL WEIGHT: Show how events affect the character internally.
-8. AVOID: "In a world where..." or "Once upon a time..." or moral lessons at end.
-9. AVOID: bullet points, numbered lists, cliches like "little did they know".
-10. Use SPECIFIC details: instead of "he was sad", say "he stared at the ceiling for three hours".
-11. Vary your TONE throughout: some parts reflective, others raw, others observant.
-12. Write 300-500 words. Never less than 300.
-13. No title, no "The End", no markdown formatting.
-14. Start from childhood, move through formative experiences, end with final fate.
-15. Make it feel REAL, PERSONAL, human-written.
-${vibeInstr}
-${langInstr}`;
+ATURAN WAJIB & ANTI-DETEKSI AI:
+1. BAHASA: Wajib 100% BAHASA INDONESIA yang natural, mengalir, dan realistis. JANGAN ADA SATU KALIMAT PUN BAHASA INGGRIS.
+2. FORMAT PROSA MURNI: Cerita harus berupa 3 sampai 4 paragraf narasi bersambung tanpa judul, tanpa sub-judul (JANGAN gunakan 'Masa Kecil:', 'Latar Belakang:', 'Tahun...', dsb), dan tanpa penomoran.
+3. ALUR KRONOLOGIS: Mulai dari kelahiran dan masa kecil, perjuangan hidup/titik balik, hingga alasan merantau dan nasibnya di Los Santos sesuai instruksi.
+4. GAYA TULISAN MANUSIA:
+   - Variasikan panjang kalimat secara dinamis (campur kalimat pendek tegas dengan kalimat mengalir).
+   - Gunakan detail sensorik realistis dan membumi (bau aspal, suara mesin tua, asap rokok, dinginnya lantai, utang, realitas jalanan) bukan kalimat puitis klise.
+   - HINDARI KATA KLISE AI: Jangan gunakan kata 'seiring berjalannya waktu', 'menjadi saksi bisu', 'tak terbayangkan', 'lembaran baru', 'tapestry', 'testament', 'delve', 'takdir'.
+5. PANJANG KATA: Wajib menulis minimal 350 - 500 kata.
+6. OUTPUT BERSIH: Langsung mulai kalimat pertama cerita. Jangan berikan kalimat pembuka/salam (seperti 'Tentu, ini ceritanya') dan jangan berikan kalimat penutup.`;
+  }
+
+  if (isItalian) {
+    return `Sei uno scrittore di narrativa professionista. Il tuo compito è scrivere la storia biografica di un personaggio per GTA SAMP Roleplay in LINGUA ITALIANA.
+
+REGOLE CRITICHE:
+1. LINGUA: Scrivi l'INTERA storia in italiano naturale e fluido.
+2. Niente titoli, niente sottotitoli (NO "Infanzia:", NO "Background:"), niente elenchi. Solo 3-4 paragrafi continui.
+3. Dettagli realistici, crudi e umani. Evita cliché AI.
+4. Lunghezza: 350-500 parole.`;
+  }
+
+  return `You are a professional fiction ghostwriter. Your job is to write a compelling character life story for GTA SAMP Roleplay in NATURAL ENGLISH.
+
+MANDATORY RULES:
+1. LANGUAGE: Write the ENTIRE story in natural, grounded English.
+2. PURE PROSE ONLY: Strictly 3-4 unbroken paragraphs. ZERO headers/subtitles (NO "Early Life:", NO "Background:"), no bullet points, no metadata.
+3. HUMANIZED STYLE:
+   - Dynamic sentence lengths. Mix short punchy lines with flowing observations.
+   - Grounded street-level sensory details (exhaust fumes, cold concrete, diner coffee, unpaid bills).
+   - NO AI CLICHES: Never use "tapestry", "testament", "delve", "beacon of hope", "little did he know", "in a world where".
+4. WORD COUNT: Exactly 350 - 500 words.
+5. CLEAN OUTPUT: Output pure narrative text directly. No intro greeting, no outro commentary.`;
 }
 
 export default async function handler(req, res) {
@@ -41,32 +78,76 @@ export default async function handler(req, res) {
   }
 
   try {
-    const { prompt } = req.body || {};
-    if (!prompt || typeof prompt !== 'string' || prompt.trim().length < 10) {
-      return res.status(400).json({ success: false, error: 'Prompt is required.' });
-    }
+    const {
+      prompt,
+      icName,
+      age,
+      dob,
+      pob,
+      language: rawLang,
+      vibe: rawVibe,
+      job,
+      plot,
+      ending
+    } = req.body || {};
+
+    // Fallback parsing if legacy string prompt was sent
+    const g = (pattern) => {
+      if (!prompt || typeof prompt !== 'string') return '';
+      const m = prompt.match(pattern);
+      return m ? m[1].trim() : '';
+    };
+
+    const finalName = icName || g(/Name:\s*([^\n]+)/i) || g(/Character Name[\s\S]{0,30}?:\s*([^\n]+)/i) || 'Lorenzo';
+    const finalAge = age || g(/Age:\s*([^\n]+)/i) || '25';
+    const finalDob = dob || g(/Date of birth:\s*([^\n]+)/i) || '';
+    const finalPob = pob || g(/Place of birth:\s*([^\n]+)/i) || '';
+    const langInput = (rawLang || g(/in\s+(\w+)\s+language/i) || g(/Story Language[\s\S]{0,30}?:\s*(\w+)/i) || 'indonesian').toLowerCase();
+    const language = langInput.includes('indo') ? 'indonesian' : langInput.includes('ital') ? 'italian' : 'english';
+    const vibeInput = (rawVibe || g(/Vibe \/ Alignment:\s*([^\n]+)/i) || 'good').toLowerCase();
+    const vibe = (vibeInput.includes('good') || vibeInput.includes('honest') || vibeInput.includes('baik')) ? 'good' : 'bad';
+    const finalJob = job || g(/Target Job:\s*([^\n]+)/i) || g(/Profession:\s*([^\n]+)/i) || '';
+    const finalPlot = plot || g(/Main plot elements to follow:\n([\s\S]*?)(?=\nEnding details:|$)/i) || '';
+    const finalEnding = ending || g(/Ending details:\n([\s\S]*?)(?=\nCRITICAL|$)/i) || '';
 
     const aiEndpoint = process.env.AI_ENDPOINT || 'https://rnrbmqc.abc-tunnel.us/v1/chat/completions';
     const aiApiKey = process.env.NINEROUTER_API_KEY || process.env.ROUTER_API_KEY || process.env.AI_API_KEY || '';
     const aiModel = process.env.AI_MODEL || 'Vitalwounds';
 
-    const g = (pattern) => { const m = prompt.match(pattern); return m ? m[1].trim() : ''; };
-    const icName = g(/Character Name[\s\S]{0,30}?:\s*([^\n]+)/i);
-    const age = g(/Age[\s\S]{0,30}?:\s*([^\n]+)/i);
-    const langRaw = g(/Story Language[\s\S]{0,30}?:\s*(\w+)/i).toLowerCase();
-    const language = langRaw.includes('indonesia') ? 'indonesian' : langRaw.includes('italia') ? 'italian' : 'english';
-    const vibeRaw = g(/Story Path[\s\S]{0,30}?:\s*(\w+)/i).toLowerCase();
-    const vibe = (vibeRaw.includes('good') || vibeRaw.includes('baik')) ? 'good' : 'bad';
-    const job = g(/Target Profession[\s\S]{0,30}?:\s*([^\n]+)/i);
-    const plot = g(/Core Plot[\s\S]{0,30}?:\s*([\s\S]*?)(?=\n(?:Story Ending|$))/i);
-    const ending = g(/Story Ending[\s\S]{0,30}?:\s*([\s\S]*?)$/i);
-
     const sysP = buildSystemPrompt(language, vibe);
-    let usrP = `Write a character life story for a SAMP roleplay character.\n\nName: ${icName || 'Unknown'}\nAge: ${age || 'Unknown'}`;
-    if (job) usrP += `\nProfession: ${job}`;
-    if (plot) usrP += `\n\nBackground:\n${plot}`;
-    if (ending) usrP += `\n\nEnding:\n${ending}`;
-    usrP += `\n\n300-500 words in ${language}. Start from childhood, end with final fate. Make it feel human-written.`;
+
+    let usrP = '';
+    if (language === 'indonesian') {
+      usrP = `Tulis riwayat hidup (Character Story) untuk karakter GTA SAMP berikut:
+- Nama Karakter: ${finalName}
+- Usia: ${finalAge} tahun
+- Tempat & Tanggal Lahir: ${finalPob || 'Tidak disebutkan'}, ${finalDob || 'Tidak disebutkan'}
+- Karakter & Arah Hidup: ${vibe === 'good' ? 'Warga sipil jujur, taat hukum, pekerja keras berjuang dari bawah' : 'Keras, terlibat pergaulan jalanan/kriminal, dingin dan oportunis'}
+- Pekerjaan / Cita-cita: ${finalJob || 'Pekerja di Los Santos'}
+
+Latar Belakang / Alur Utama:
+${finalPlot || 'Lahir di keluarga sederhana, menghadapi kerasnya lingkungan sejak kecil, lalu memutuskan pindah ke Los Santos untuk mencari kehidupan baru.'}
+
+Ending Cerita:
+${finalEnding || 'Berhasil menetap di Los Santos dan menjalani profesinya dengan tekad penuh.'}
+
+Instruksi: Tulis 350-500 kata dalam 3-4 paragraf narasi bersambung bahasa Indonesia. Jangan gunakan format data sheet atau judul bab.`;
+    } else {
+      usrP = `Write a character life story for GTA SAMP:
+- Character Name: ${finalName}
+- Age: ${finalAge}
+- Birth Details: ${finalPob}, ${finalDob}
+- Alignment: ${vibe === 'good' ? 'Honest citizen trying to make a clean living' : 'Street smart, gritty, criminal ties'}
+- Target Profession: ${finalJob}
+
+Core Plot:
+${finalPlot}
+
+Ending Details:
+${finalEnding}
+
+Requirement: 350-500 words in 3-4 unbroken paragraphs in ${language}. No sub-headers or bullet points.`;
+    }
 
     const headers = { 'Content-Type': 'application/json' };
     if (aiApiKey) {
@@ -82,11 +163,11 @@ export default async function handler(req, res) {
           { role: 'system', content: sysP },
           { role: 'user', content: usrP }
         ],
-        temperature: 0.92,
+        temperature: 0.95,
         top_p: 0.95,
         max_tokens: 4096,
-        presence_penalty: 0.3,
-        frequency_penalty: 0.2,
+        presence_penalty: 0.4,
+        frequency_penalty: 0.3,
         stream: false
       })
     });
@@ -97,12 +178,13 @@ export default async function handler(req, res) {
     }
 
     const data = await aiRes.json();
-    const content = data?.choices?.[0]?.message?.content || data?.choices?.[0]?.message?.reasoning_content || '';
-    if (!content || content.trim().length < 50) {
+    const rawContent = data?.choices?.[0]?.message?.content || data?.choices?.[0]?.message?.reasoning_content || '';
+    if (!rawContent || rawContent.trim().length < 50) {
       throw new Error('AI generated insufficient content.');
     }
 
-    const story = content.trim();
+    // Post-processing: Bersihkan AI Watermark, Invisible Unicode, & Sisa Header
+    const story = cleanWatermarksAndUnicode(rawContent);
     const wordCount = story.split(/\s+/).filter(w => w.length > 0).length;
 
     return res.status(200).json({ success: true, story, wordCount });
