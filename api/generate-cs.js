@@ -6,16 +6,22 @@ export const config = {
 function cleanWatermarksAndUnicode(text) {
   if (!text) return '';
 
-  // Hapus invisible code points & zero-width tokens steganography (Anthropic/OpenAI watermark chars)
+  // Potong jika model menghasilkan catatan dev "skipped:" atau "add when:"
+  let cleaned = text.split(/\n(?:\s*[-*•]\s*)?(?:skipped|add when|catatan):/i)[0];
+
+  // Hapus invisible code points & zero-width tokens steganography (Anthropic/OpenAI/Gemini watermark tokens)
   const stripRegex = /[\u00AD\u034F\u061C\u115F\u1160\u17B4\u17B5\u180B-\u180F\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF\uFE00-\uFE0F\u3164\uFFA0\uFFF9-\uFFFB]/g;
-  let cleaned = text.replace(stripRegex, '');
+  cleaned = cleaned.replace(stripRegex, '');
 
   // Normalisasi spasi homoglyph exotic jadi space ASCII biasa (0x0020)
   const spaceHomoglyphs = /[\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]/g;
   cleaned = cleaned.replace(spaceHomoglyphs, ' ');
 
-  // Normalisasi quote/kutip miring AI jadi quote normal
+  // Normalisasi quote/kutip miring AI jadi quote lurus
   cleaned = cleaned.replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, '"');
+
+  // Ganti em-dash / en-dash (tanda AI khas) menjadi koma atau tanda sambung biasa
+  cleaned = cleaned.replace(/\s*[\u2014\u2013]\s*/g, ', ').replace(/(\s*)--(\s*)/g, ', ');
 
   // Hapus bullet point / formatting sisa markdown kalau ada
   cleaned = cleaned.replace(/^[\s*#-]+(?=[A-Za-z0-9])/gm, '');
@@ -23,7 +29,27 @@ function cleanWatermarksAndUnicode(text) {
   // Bersihkan sisa section header khas AI (Masa Kecil:, Background:, Profil:, etc.)
   cleaned = cleaned.replace(/^(Masa Kecil|Early Life|Background|Profil|Nama|Umur|Tujuan|Ending|Bab \d+|Chapter \d+):[\s]*/gmi, '');
 
-  // Rapikan spasi berulang & multi newline berlebihan
+  // Layer B: Deteksi & eliminasi frasa klise AI yang sering memicu detektor AI & plagiarisme
+  const aiClichés = [
+    [/\bseiring berjalannya waktu\b/gi, 'perlahan demi perlahan'],
+    [/\bmenjadi saksi bisu\b/gi, 'melihat langsung'],
+    [/\blembaran baru\b/gi, 'awal baru'],
+    [/\btak terbayangkan\b/gi, 'sulit dipercaya'],
+    [/\btidak pernah terpikirkan\b/gi, 'tak pernah disangka'],
+    [/\bmerupakan sebuah bukti\b/gi, 'menjadi bukti'],
+    [/\btapestry\b/gi, 'complex reality'],
+    [/\btestament\b/gi, 'proof'],
+    [/\bdelve into\b/gi, 'explore'],
+    [/\bin order to\b/gi, 'to'],
+    [/\bdue to the fact that\b/gi, 'because']
+  ];
+  for (const [pattern, replacement] of aiClichés) {
+    cleaned = cleaned.replace(pattern, replacement);
+  }
+
+  // Rapikan tanda baca & spasi
+  cleaned = cleaned.replace(/,\s*,/g, ',');
+  cleaned = cleaned.replace(/\s*,\s*([.!?])/g, '$1');
   cleaned = cleaned.replace(/[ \t]+/g, ' ');
   cleaned = cleaned.replace(/\n\s*\n\s*\n+/g, '\n\n');
 
@@ -110,9 +136,9 @@ export default async function handler(req, res) {
     const finalPlot = plot || g(/Main plot elements to follow:\n([\s\S]*?)(?=\nEnding details:|$)/i) || '';
     const finalEnding = ending || g(/Ending details:\n([\s\S]*?)(?=\nCRITICAL|$)/i) || '';
 
-    const aiEndpoint = process.env.AI_ENDPOINT || 'https://rnrbmqc.abc-tunnel.us/v1/chat/completions';
-    const aiApiKey = process.env.NINEROUTER_API_KEY || process.env.ROUTER_API_KEY || process.env.AI_API_KEY || '';
-    const aiModel = process.env.AI_MODEL || 'Vitalwounds';
+    const aiEndpoint = process.env.AI_ENDPOINT || 'http://203.83.46.48:44645/v1/chat/completions';
+    const aiApiKey = process.env.NINEROUTER_API_KEY || process.env.ROUTER_API_KEY || process.env.AI_API_KEY || 'sk-dccd02cc8ccf53e8-zqx07k-0f0bc410';
+    const aiModel = process.env.AI_MODEL || 'abcd';
 
     const sysP = buildSystemPrompt(language, vibe);
 

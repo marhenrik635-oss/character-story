@@ -2,9 +2,9 @@ const express = require('express');
 const cors = require('cors');
 const app = express();
 const PORT = process.env.PORT || 90;
-const AI_ENDPOINT = process.env.AI_ENDPOINT || 'https://rnrbmqc.abc-tunnel.us/v1/chat/completions';
-const AI_API_KEY = process.env.XOFTWARE_API_KEY || '';
-const AI_MODEL = process.env.AI_MODEL || 'Vitalwounds';
+const AI_ENDPOINT = process.env.AI_ENDPOINT || 'http://203.83.46.48:44645/v1/chat/completions';
+const AI_API_KEY = process.env.XOFTWARE_API_KEY || process.env.NINEROUTER_API_KEY || 'sk-dccd02cc8ccf53e8-zqx07k-0f0bc410';
+const AI_MODEL = process.env.AI_MODEL || 'abcd';
 
 if (!AI_API_KEY) {
   console.error('FATAL: XOFTWARE_API_KEY environment variable not set. Set it in .env or export it.');
