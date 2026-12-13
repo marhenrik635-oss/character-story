@@ -23,3 +23,9 @@ providers.test.json
 # log lokal
 /logs/*.txt
 /logs/*.log
+
+# Cloudflare Worker: hasil build dan state lokal jangan ikut
+/build
+/.wrangler
+.dev.vars
+!.dev.vars.example

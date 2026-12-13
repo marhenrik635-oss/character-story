@@ -1,0 +1,11 @@
+# Contoh variable lokal buat `wrangler dev`.
+# Salin jadi .dev.vars (sudah di-gitignore), JANGAN commit file aslinya.
+# Untuk deploy production pakai: npx wrangler secret put CS_API_KEY
+#                                npx wrangler secret put CS_ENDPOINT
+CS_ENDPOINT=https://ganti-ke-endpoint-publikmu/v1
+CS_API_KEY=ganti-token-gatewaymu
+# Opsional, format sama dengan providers.json:
+# CS_PROVIDERS_JSON={"chain":["gemini@gemini-2.5-flash"],"providers":{"gemini":{"kind":"gemini","keyEnv":"GEMINI_API_KEY"}}}
+# GEMINI_API_KEY=...
+# ANTHROPIC_API_KEY=...
+# DEEPSEEK_API_KEY=...

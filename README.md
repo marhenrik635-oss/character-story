@@ -10,10 +10,13 @@ tanpa build frontend. Jalan di `http://127.0.0.1:8787`.
 
 | Bagian | File | Fungsi |
 |---|---|---|
-| HTTP server + API | `src/main.rs` | `tiny_http` + `ureq`, model fallback, arsip JSONL, cek kemiripan 6-gram |
+| HTTP server + API (lokal) | `src/main.rs` | `tiny_http` + `ureq`, model fallback, arsip JSONL, cek kemiripan 6-gram |
+| Cloudflare Worker | `src/cf.rs` | fetch handler + D1, engine yang sama, target wasm32 |
 | Engine humanizer | `src/humanize.rs` | 34 pola tell AI dari skill humanizer + 2 tambahan klise CS JGRP |
 | Prompt | `src/prompt.rs` | system prompt anti-tell, 6 preset gaya narasi, seed detail wajib |
+| Provider multi-API | `src/providers.rs` | adapter OpenAI/Anthropic/Gemini, dipakai native dan Worker |
 | UI | `src/ui.rs` | satu halaman HTML/CSS/JS, tema putih-biru, di-embed ke binary |
+| Deploy Worker | `wrangler.toml`, `migrations/` | binding D1 `cs-library`, build pakai worker-build |
 
 ## Jalanin
 
@@ -23,6 +26,34 @@ cargo build --release
 cp target/release/cs-rs.exe ./cs-rs.exe
 ./cs-rs.exe
 ```
+
+## Jalanin di Cloudflare Worker (serverless, tanpa VPS)
+
+Kode yang sama juga terbuild jadi Worker Rust (`src/cf.rs`, target
+`wasm32-unknown-unknown`), dengan arsip cerita di D1, bukan `library.jsonl`.
+Binary lokal tetap jalan seperti sebelumnya.
+
+```
+rustup target add wasm32-unknown-unknown
+cargo install worker-build
+npx wrangler login
+npx wrangler d1 create cs-library
+npx wrangler d1 migrations apply cs-library --remote
+npx wrangler secret put CS_API_KEY
+npx wrangler secret put CS_ENDPOINT
+npx wrangler deploy
+```
+
+Live: https://character-story.vitalwounds.workers.dev
+
+Penting: Worker jalan di edge Cloudflare, jadi dia **tidak bisa** mencapai
+`http://127.0.0.1:20128/v1` di laptop. `CS_ENDPOINT` harus URL publik
+(gateway yang online, atau endpoint provider langsung). Tanpa secret itu,
+UI, humanize, scan, dan arsip D1 tetap jalan, tapi generate membalas
+"belum punya key". Provider tambahan bisa diisi lewat secret
+`CS_PROVIDERS_JSON` dengan format yang sama seperti `providers.json`.
+Untuk tes lokal, salin `.dev.vars.example` jadi `.dev.vars`, isi endpoint
+`http://127.0.0.1:20128/v1` dan key 9Router lokal, lalu `npx wrangler dev --local`.
 
 Config dibaca dari `cs.env` (endpoint, token, model, fallback, port, folder arsip) atau
 environment variable dengan nama sama. Prioritas: env > `cs.env` > default di binary.

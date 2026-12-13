@@ -65,6 +65,7 @@ kedetect"), bukan memuji. Jangan mengklaim sesuatu beres tanpa angka dari tes.
 | Build | `cargo build --release` sukses, 17-29 detik di laptop Celeron N4020 |
 | Test | `cargo test --release` 9 test, semua lolos |
 | Provider tambahan | `src/providers.rs`: `openai` / `anthropic` / `gemini`, dikonfigurasi lewat `providers.json` (salin dari `providers.example.json`). Model dirujuk `nama@model`. Tanpa file itu, perilaku lama tetap sama |
+| Cloudflare Worker | LIVE di https://character-story.vitalwounds.workers.dev (commit worker pertama, version e3298c5a). Kode `src/cf.rs` target wasm32, arsip di D1 `cs-library` binding `DB`, migrasi di `migrations/0001_init.sql`. Deploy: `npx wrangler deploy` (build command worker-build di `wrangler.toml`). Endpoint/key provider BELUM di-set sebagai secret, jadi generate remote masih balas "belum punya key" sampai `CS_ENDPOINT` + `CS_API_KEY` (atau `CS_PROVIDERS_JSON`) diisi ke URL publik. Tunnel lama sekarang HTTP 530. Tes lokal: salin `.dev.vars.example` jadi `.dev.vars`, `npx wrangler dev --local`, generate lolos lewat 9Router lokal |
 | Secret di binary/repo | sudah dibersihkan. `DEFAULT_*` di `main.rs` kosong, `cs.env` dan `providers.json` di-gitignore. Token lama di `master` repo publik (versi Vercel) tetap perlu dirotasi |
 
 Kalau server mati: `cd D:\character-story-rs && .\cs-rs.exe` (atau klik `start.bat`).

@@ -1,0 +1,24 @@
+name = "character-story"
+main = "build/index.js"
+compatibility_date = "2025-09-01"
+
+[build]
+command = "worker-build --release"
+
+# Arsip cerita. Tabelnya dibuat dari migrations/, dan kode juga
+# menjalankan CREATE TABLE IF NOT EXISTS saat pertama dipakai.
+[[d1_databases]]
+binding = "DB"
+database_name = "cs-library"
+database_id = "37a504d3-ecfa-4fbe-b5e0-ffc52c6ae296"
+migrations_dir = "migrations"
+
+# Bukan secret, aman di repo. Yang rahasia jangan taruh di sini:
+# CS_API_KEY dan CS_ENDPOINT wajib lewat `wrangler secret put`,
+# karena Worker di edge Cloudflare tidak bisa mencapai
+# http://127.0.0.1:20128/v1 di laptop. Isi endpoint publik
+# (tunnel/gateway/provider langsung) lewat secret.
+[vars]
+CS_MODEL = "gemini/gemini-3.6-flash"
+CS_MODEL_FALLBACK = "tokenharbor/deepseek-v4.1-flash:free,gemini/gemini-4-hydrogen,oc/deepseek-v4.1-flash-free"
+CS_PROVIDERS_FIRST = "0"
