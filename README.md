@@ -17,6 +17,7 @@ tanpa build frontend. Jalan di `http://127.0.0.1:8787`.
 | Provider multi-API | `src/providers.rs` | adapter OpenAI/Anthropic/Gemini, dipakai native dan Worker |
 | UI | `src/ui.rs` | satu halaman HTML/CSS/JS, tema putih-biru, di-embed ke binary |
 | Deploy Worker | `wrangler.toml`, `migrations/` | binding D1 `cs-library`, build pakai worker-build |
+| Latihan gaya forum | `TRAINING_JGRP.md` | pola CS approved Jogjagamers (Active Characters) yang dipakai prompt |
 
 ## Jalanin
 
@@ -117,9 +118,10 @@ dikumpulkan di kolom error.
 
 ## Alur satu kali generate
 
-1. Prompt dibentuk dari form + 3 seed detail acak (benda yang selalu dibawa, utang, luka lama, dst).
-   Seed acak ini yang bikin dua CS tidak mirip walau datanya sama. Prompt juga mewajibkan satu adegan
-   yang terjadi sekarang, minimal dua baris dialog, tiga kalimat pendek, dan satu kalimat panjang.
+1. Prompt dibentuk dari form dan mengikuti pola CS forum yang approved: kronologis lurus dari lahir,
+   masa kecil, titik balik, sampai keadaan sekarang (`TRAINING_JGRP.md` merangkum contoh-contohnya).
+   Paling banyak satu detail acak opsional ikut masuk dan hanya kalau cocok alami dengan alur. Dialog
+   tidak lagi dipaksakan, karena CS approved kebanyakan tanpa dialog.
    Itu yang bikin teks lolos dari pola "narasi datar tanpa dialog" yang paling gampang kedeteksi.
 2. Panggil model. Kalau 429/503/upstream mati/cloudflare 530, dicoba lagi sekali, lalu pindah ke
    model berikut di fallback chain.

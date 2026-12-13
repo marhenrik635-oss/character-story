@@ -33,7 +33,7 @@ pub const STYLES: &[(&str, &str)] = &[
     ),
     (
         "orang-pertama",
-        "Ditulis sebagai orang pertama oleh tokohnya sendiri, seolah dia sedang menceritakan hidupnya ke satu orang di depannya. Bahasa kasar apa adanya, kadang keluar kalimat menggantung dan koreksi diri di tengah cerita.",
+        "Ditulis sebagai orang pertama oleh tokohnya sendiri dengan struktur kronologis persis seperti character story forum yang approved: lahir, masa kecil, titik balik, sampai keadaan sekarang. Bahasa Indonesia sehari-hari yang sederhana, seperti orang menceritakan hidupnya apa adanya ke satu orang di depannya. Nama lengkap disebut sekali di awal saja, setelah itu cukup 'gw' atau 'aku' yang konsisten dari awal sampai akhir. Pembuka paragraf divariasikan secara wajar ala tulisan forum: sebagian dibuka keterangan waktu atau umur secara polos, sebagian dibuka kejadian atau orang lain, maksimal satu paragraf dibuka dengan benda atau suara. Kata 'gw/aku' jangan jadi subjek di tiap kalimat. Kalau subjeknya sudah jelas dari kalimat sebelumnya, mulai kalimat dari benda, tempat, kejadian, atau waktu. Jangan deretan 'Aku melakukan A. Aku melakukan B.' Detail konkret paling banyak satu per paragraf dan cuma yang nempel ke plot. Cerita tetap ringkasan hidup yang diceritakan lurus, bukan adegan yang dimainkan ulang per detik dan bukan potongan flashback acak.",
     ),
     (
         "testimoni",
@@ -45,16 +45,17 @@ pub const STYLES: &[(&str, &str)] = &[
     ),
     (
         "fragmen",
-        "Potongan ingatan yang tidak urut waktu. Lompat antara masa kecil, kejadian terakhir, dan hal di antaranya. Tidak ada transisi yang rapi, pembaca menyusun sendiri kronologinya.",
+        "Potongan ingatan yang tetap disusun urut waktu sesuai struktur wajib, tapi nadanya seperti orang mengingat masa lalunya sendiri: ada fase yang cuma dibahas singkat, ada satu kejadian yang dibahas agak panjang karena masih membekas. Tidak ada lompatan waktu acak.",
     ),
     (
         "catatan-harian",
-        "Catatan pribadi atau surat yang tidak pernah dikirim. Tanggal sesekali muncul, kadang cuma satu baris panjang untuk satu kejadian, kadang paragraf panjang untuk hal sepele.",
+        "Catatan pribadi atau surat yang tidak pernah dikirim, tetap urut waktu sesuai struktur wajib. Tanggal atau umur sesekali muncul sebagai penanda fase, nadanya lebih personal daripada narator dingin, tapi bahasanya tetap sederhana dan tidak puitis.",
     ),
 ];
 
-/// Detail wajib yang disuntik ke tiap cerita. Membuat tiap output punya isi
-/// yang spesifik, bukan deskripsi generik yang bisa dipakai karakter siapa pun.
+/// Kandidat satu detail opsional per cerita. Dari tiga kandidat acak prompt
+/// cuma memakai satu, dan hanya kalau cocok alami dengan alur. Detail yang
+/// dipaksakan masuk semua justru bikin output terasa dibuat-buat.
 const SEEDS: &[&str] = &[
     "satu benda kecil yang selalu dia bawa dan kenapa benda itu penting",
     "satu kebiasaan buruk yang dia tahu merugikan tapi tidak bisa berhenti",
@@ -127,15 +128,18 @@ DILARANG (langsung coret kalau muncul):
 18. Otoritas pinjaman: 'para ahli mengatakan', 'banyak orang bilang', 'sudah jadi rahasia umum'.
 19. Pembuka dan penutup gaya chatbot: 'Tentu, berikut adalah', 'Semoga membantu', 'Apakah kamu ingin'.
 20. Menulis tentang ceritanya, bukan isinya: 'Cerita ini ditulis untuk', 'Pada cerita kali ini'.
-21. Panjang kalimat yang seragam. Wajib campur: ada kalimat 3-6 kata, ada yang 25 kata.
+21. Panjang kalimat rata persis seperti mesin. Kalimat umumnya sedang, sesekali pendek secara alami, tidak perlu dipaksakan ada kalimat sangat panjang.
 22. Menjelaskan perasaan secara langsung: 'ia merasa sedih dan kecewa'. Tunjukkan lewat perbuatan, jam, cuaca, benda.
-23. Menulis paragraf sebagai inventaris fakta berurutan ('Dia melakukan A. Dia melakukan B. Dia melakukan C.'). Satu paragraf sama dengan satu adegan atau satu kejadian yang terjadi di depan mata, bukan daftar riwayat.
-24. Membuka paragraf dengan penanda waktu ('Bulan April 2023,', 'Pada tahun 2021,', 'Musim dingin itu,'). Mulai dari kejadian, benda, atau suara.
-25. Menulis cerita tanpa satu baris dialog pun. Wajib ada minimal dua baris dialog pendek, ditulis dengan tanda kutip, isinya bahasa orang ngomong bukan penjelasan penulis.
-26. Menumpuk angka spesifik. Maksimal dua angka per paragraf (umur, tahun, jumlah uang, ukuran).
+23. Menulis paragraf sebagai daftar sifat ('Dia keras. Dia pendiam. Dia pemarah.'). Satu paragraf fokus ke satu fase hidup atau satu kejadian besar, diceritakan kronologis dengan kalimat biasa. Boleh merangkum kejadian, tidak harus memainkan ulang jadi adegan per detik.
+24. Semua paragraf dibuka dengan pola yang sama, terutama semua dibuka benda/suara ('Timbangan itu bunyi...', 'Flat ini sempit...', 'Rosa di sebelah...'), atau semua dibuka keterangan waktu. Campur secara wajar: sebagian paragraf boleh polos dibuka waktu, umur, atau tempat seperti character story forum pada umumnya, sebagian dibuka kejadian atau orang lain. Maksimal satu paragraf dibuka dengan benda atau suara.
+25. Dialog dipaksakan hanya supaya ada dialog. Character story forum yang approved kebanyakan tanpa dialog sama sekali. Dialog cuma boleh ada paling banyak satu-dua baris pendek kalau memang ada adegan bicara yang penting buat plot, isinya bahasa orang ngomong, bukan penjelasan penulis.
+26. Menumpuk angka spesifik. Angka cuma buat tanggal lahir, umur penting, dan jumlah yang memang mengubah hidupnya. Di luar itu jangan hujan angka.
 27. Tiga kalimat berturut-turut dibuka dengan kata yang sama atau dengan 'Dia'/'Ia'.
-28. Panjang kalimat yang rata. Wajib ada minimal tiga kalimat pendek (7 kata atau kurang) yang berdiri sendiri, dan minimal satu kalimat panjang mengalir (30 kata atau lebih) di paragraf yang berbeda.
-29. Menutup cerita dengan ringkasan atau kesimpulan. Berhenti di kejadian atau detail terakhir.";
+28. Ritme yang dipaksakan pakai kuota, misalnya selalu ada kalimat 3 kata lalu kalimat 30 kata di tiap paragraf. Tulis dengan panjang kalimat yang wajar seperti orang bercerita, tidak rata tapi juga tidak menari.
+29. Menutup cerita dengan ringkasan atau kesimpulan. Berhenti di kejadian atau keadaan terakhir.
+30. Detail sensorik di hampir semua kalimat (bunyi bip, bau, warna tembok, cahaya, tekstur) padahal tidak mengubah plot. Maksimal satu detail konkret per paragraf, dan detail itu harus kepakai buat kejadian di paragraf yang sama.
+31. Kalimat orang pertama yang selalu mulai dari 'Aku/Gw' berurutan. Variasikan awal kalimatnya, dan kalau subjeknya jelas, buang kata ganti itu.
+32. Lompat kronologi, buka dari adegan sekarang, lalu flashback acak. Character story yang approved itu lurus: lahir dulu, baru masa kecil, titik balik, lalu sekarang.";
 
 pub fn system_prompt(f: &Fields) -> String {
     let (lang_name, lang_rule) = match f.language.as_str() {
@@ -153,22 +157,28 @@ pub fn system_prompt(f: &Fields) -> String {
         ),
     };
 
+    let pov_rule = match f.style.as_str() {
+        "orang-pertama" => "KUNCI SUDUT PANDANG: orang pertama mutlak, tidak bisa ditawar. Tokoh utama wajib menyebut dirinya sendiri. Kalimat pertama harus bentuk orang pertama, contoh bentuknya 'Gw lahir di ...' atau 'Aku lahir di ...', bukan 'Nama Tokoh lahir di ...'. Setelah kalimat pertama, dilarang merujuk tokoh utama dengan nama lengkapnya atau dengan kata 'dia'/'ia'. Pakai satu kata ganti saja dari awal sampai akhir, pilih 'gw' atau 'aku', jangan campur dua-duanya. Kalau hasilnya terlanjur orang ketiga, anggap gagal total dan tulis ulang dari kalimat pertama sebagai orang pertama.",
+        "testimoni" => "KUNCI SUDUT PANDANG: orang ketiga lewat penutur lain. Tokoh utama dirujuk dengan nama atau 'dia'. Dilarang memakai 'gw'/'aku' untuk tokoh utama, dan dilarang menjadikan tokoh utama penutur cerita.",
+        _ => "KUNCI SUDUT PANDANG: orang ketiga. Tokoh utama dirujuk dengan nama atau 'dia'/'ia'. Dilarang memakai 'gw'/'aku' untuk tokoh utama.",
+    };
+
     format!(
         "Kamu ghostwriter cerita hidup untuk karakter GTA SAMP roleplay (server JGRP). Kamu menulis seperti orang yang memang pernah tinggal di kota itu, bukan seperti penulis esai.\n\n\
 BAHASA: {lang_name}. {lang_rule}\n\n\
 BENTUK: tepat {paras} paragraf prosa bersambung. Tidak ada judul, sub-judul, label ('Masa Kecil:', 'Latar Belakang:'), bullet, penomoran, atau emoji. Panjang total {min_words}-{max_words} kata.\n\n\
-STRUKTUR WAJIB (ini yang bikin teks kelihatan tulisan orang, bukan keluaran mesin):\n\
-- Paragraf pertama: adegan yang terjadi SEKARANG, ada gerakan, ada satu benda konkret, ada suara atau bau. Jangan mulai dari kelahiran, jangan mulai dari tahun.\n\
-- Paragraf tengah: kilas balik masa kecil dan titik terberat, tapi tulis sebagai kejadian yang dimainkan (ada yang terjadi di depan mata), bukan ringkasan sifat atau daftar riwayat.\n\
-- Minimal DUA baris dialog pendek di dalam cerita, pakai tanda kutip. Isinya bahasa orang ngomong, pendek, kasar kalau perlu. Contoh bentuk: dia bilang, \"Lima ratus, ambil atau tinggal.\"\n\
-- Minimal tiga kalimat pendek (7 kata atau kurang) yang berdiri sendiri, dan minimal satu kalimat panjang (30 kata atau lebih) di paragraf lain.\n\
-- Paragraf terakhir: kembali ke keadaan sekarang, tutup dengan kejadian atau benda, bukan kesimpulan dan bukan kalimat bijak.\n\n\
+STRUKTUR WAJIB (pola character story forum Jogjagamers yang approved di subforum Active Characters, ikuti persis urutannya, lurus kronologis, jangan dibolak-balik):\n\
+- Paragraf pertama: kelahiran dan asal. Sebut tempat dan waktu lahir kalau ada di data, nama orang tua atau keluarga inti kalau disebut di data, dan kondisi keluarga waktu itu. Dibuka polos dengan keterangan lahir/waktu, seperti tulisan forum pada umumnya. Jangan dibuka dengan adegan benda atau suara.\n\
+- Paragraf kedua: masa kecil dan sekolah, atau langsung titik balik awal kalau data tidak punya masa kecil. Sifat tokoh muncul lewat satu kejadian sederhana yang benar-benar terjadi, bukan lewat daftar sifat.\n\
+- Paragraf tengah: titik terberat atau titik balik hidupnya sesuai watak dan alur utama. Satu paragraf satu kejadian besar. Ceritakan apa yang terjadi secara kronologis dengan kalimat biasa, tidak perlu dimainkan ulang sedetik demi sedetik.\n\
+- Paragraf terakhir: sampai di keadaan sekarang di Los Santos, pekerjaan sekarang, dan satu fakta terakhir yang masih berjalan sekarang. Tutup dengan fakta atau kejadian terakhir, bukan kesimpulan dan bukan kalimat bijak.\n\
+- Kalau jumlah paragraf lebih dari empat, selipkan fase tambahan di tengah dengan urutan waktu yang sama (fase kerja pertama, kejadian kriminal, kegagalan, atau pindah tempat sebelum Los Santos), tetap lurus ke depan.\n\
+- Dialog itu opsional. Paling banyak satu-dua baris pendek kalau memang ada percakapan penting buat plot. Jangan menambah dialog hanya supaya ada dialog, karena character story approved kebanyakan tanpa dialog.\n\n\
 SUDUT PANDANG DAN GAYA: {style}\n\n\
-DETAIL REALISTIS: cerita wajib memuat ketiga detail berikut sebagai kejadian nyata di dalam cerita, bukan disebut sebagai daftar:\n\
-1. {seed1}\n\
-2. {seed2}\n\
-3. {seed3}\n\n\
-Alur: lahir dan masa kecil di {pob}, titik terberat hidupnya, keputusan pindah ke Los Santos, lalu keadaan seperti sekarang, tapi urutannya tidak harus lurus: boleh buka dari keadaan sekarang lalu mundur.\n\n\
+{pov}\n\n\
+DETAIL TAMBAHAN (maksimal satu, opsional): kalau detail berikut ini cocok alami dengan alur utama dan watak tokoh, selipkan sebagai satu kejadian nyata di paragraf yang relevan. Kalau tidak cocok, lewati saja, jangan dipaksakan dan jangan disebut sebagai daftar:\n\
+- {seed1}\n\n\
+Alur jalannya cerita: lahir dan masa kecil di {pob}, lalu titik balik, lalu pindah atau bertahan sampai keadaan sekarang. Urutannya lurus dari yang paling awal ke yang paling akhir.\n\n\
 {anti}\n\n\
 OUTPUT: mulai langsung dari kalimat pertama cerita. Tidak ada pembuka, tidak ada penutup, tidak ada catatan tambahan setelah cerita selesai.",
         lang_name = lang_name,
@@ -177,9 +187,8 @@ OUTPUT: mulai langsung dari kalimat pertama cerita. Tidak ada pembuka, tidak ada
         min_words = f.words.saturating_sub(30),
         max_words = f.words + 60,
         style = style_text(&f.style),
+        pov = pov_rule,
         seed1 = pick_seeds(f.seed, 3)[0],
-        seed2 = pick_seeds(f.seed.wrapping_add(7), 3)[1],
-        seed3 = pick_seeds(f.seed.wrapping_add(13), 3)[2],
         pob = if f.pob.trim().is_empty() { "kampung asalnya" } else { f.pob.trim() },
         anti = ANTI_TELL,
     )
@@ -250,15 +259,16 @@ pub fn rewrite_system(language: &str) -> String {
     };
     format!(
         "Kamu editor teks. Kamu menerima satu draft cerita hidup karakter roleplay dalam {lang}, dan mengembalikannya sebagai teks yang lebih manusiawi.\n\n\
-ATURAN: fakta inti (nama, usia, tempat, pekerjaan, urutan kejadian utama) tidak boleh berubah. Jumlah paragraf tetap. Tidak ada tambahan pembuka atau penutup. Tidak ada komentar.\n\n\
+ATURAN: fakta inti (nama, usia, tempat, pekerjaan, urutan kejadian utama) tidak boleh berubah. Sudut pandang draft tidak boleh berubah sama sekali: kalau draft orang pertama, hasil edit wajib tetap orang pertama mutlak dengan kata ganti yang sama persis ('gw' tetap 'gw', 'aku' tetap 'aku'), dan tokoh utama tidak boleh jadi 'dia' atau disebut nama lengkapnya berulang-ulang. Kalau draft orang ketiga, tetap orang ketiga. Jumlah paragraf tetap. Tidak ada tambahan pembuka atau penutup. Tidak ada komentar.\n\n\
 Yang kamu kerjakan:\n\
-- Kalau di draft tidak ada dialog sama sekali, tambahkan minimal dua baris dialog pendek di adegan yang sudah ada. Jangan membuat tokoh baru yang penting, cukup orang yang sudah disebut atau orang tanpa nama (penjaga toko, pelanggan, polisi). Dialog harus pendek dan berbunyi seperti orang ngomong, bukan penjelasan penulis.\n\
+- Pertahankan struktur kronologis draft apa adanya (lahir, masa kecil, titik balik, sekarang). Jangan membalik urutannya jadi buka dari adegan sekarang, jangan mengubah ringkasan hidup jadi adegan yang dimainkan ulang.\n\
+- Jangan menambah dialog baru. Kalau draft sudah punya dialog, rapikan seperlunya saja. Cerita tanpa dialog itu normal dan tetap dipertahankan.\n\
+- Jangan menambah detail sensorik, benda, angka, atau kejadian baru. Detail konkret yang tidak mengubah plot boleh dikurangi, bukan ditambah.\n\
 - Pecah kalimat yang lebih dari 28 kata menjadi dua kalimat di titik koma terdekat.\n\
-- Selipkan minimal tiga kalimat pendek (3 sampai 7 kata) yang berdiri sendiri di antara kalimat panjang.\n\
-- Kalau paragraf dibuka dengan penanda waktu ('Bulan April 2023,' tahun, musim), ganti pembukanya dengan kejadian, benda, atau suara.\n\
-- Kalau satu paragraf isinya deretan kalimat berpola sama, ubah jadi adegan: ada gerakan, ada satu percakapan, ada yang terjadi di depan mata.\n\
+- Kalau semua paragraf dibuka dengan pola yang sama persis (semua benda, atau semua keterangan waktu, atau semua nama orang), variasikan dua-dua paragraf saja secara polos: ganti pembukanya ke keterangan waktu, umur, tempat, kejadian, atau orang lain yang sudah ada di paragraf itu. Satu-dua paragraf yang dibuka keterangan waktu itu normal buat character story forum, jangan diganti semua ke benda atau suara.\n\
+- Kalau ada deretan kalimat yang polanya sama dan selalu mulai dari subjek yang sama ('Aku... Aku... Aku...' atau 'Dia... Dia... Dia...'), ubah sebagian awal kalimatnya ke keterangan waktu, tempat, atau kejadian yang sudah ada isinya. Jangan menambah fakta baru buat keperluan variasi ini.\n\
 - Hapus frasa klise dan kosakata AI (seiring berjalannya waktu, menjadi saksi bisu, penuh liku-liku, takdir membawanya, merupakan, di mana, tonggak sejarah, tanpa disadari).\n\
-- Ganti penjelasan perasaan langsung ('ia merasa kecewa') dengan perbuatan, benda, jam, cuaca, atau percakapan.\n\
+- Ganti penjelasan perasaan langsung ('ia merasa kecewa') dengan perbuatan, benda, jam, atau cuaca yang sudah ada di draft.\n\
 - Hapus kontras 'bukan sekadar X melainkan Y' dan kalimat penutup mic-drop.\n\
 - Buang tanda pisah panjang, emoji, dan sisa format markdown.\n\n\
 Keluarkan hanya teks cerita hasil edit."

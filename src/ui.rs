@@ -160,6 +160,7 @@ pub const INDEX: &str = r##"<!DOCTYPE html>
           <option value="fragmen">Fragmen memori tak urut waktu</option>
           <option value="catatan-harian">Catatan harian / surat tak terkirim</option>
         </select>
+        <div class="sub" style="margin-top:6px">Struktur semua gaya sekarang ikut pola CS forum yang approved (Active Characters Jogjagamers): kronologis lurus dari lahir, masa kecil, titik balik, sampai keadaan sekarang. Dialog dan detail sensorik nggak lagi dipaksakan, karena contoh approved kebanyakan polos tanpa dialog. Orang pertama paling aman dipakai buat cerita yang alurnya sederhana.</div>
         <div class="row3">
           <div><label>Varian</label><input id="f_variants" type="number" value="1" min="1" max="4"></div>
           <div><label>Temperature</label><input id="f_temp" type="number" value="0.95" min="0" max="1.5" step="0.05"></div>
