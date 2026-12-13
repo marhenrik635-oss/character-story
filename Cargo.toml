@@ -1,0 +1,14 @@
+[package]
+name = "cs-rs"
+version = "1.0.0"
+edition = "2021"
+description = "Character Story generator + humanizer engine for GTA SAMP / JGRP roleplay"
+
+[dependencies]
+tiny_http = "0.12"
+serde_json = "1"
+ureq = { version = "3", default-features = false, features = ["native-tls", "json"] }
+
+[profile.release]
+opt-level = 3
+strip = true

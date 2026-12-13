@@ -1,0 +1,25 @@
+# binary build
+/target
+/cs-rs.exe
+
+# config berisi token gateway, jangan pernah di-commit
+cs.env
+*.env
+!cs.env.example
+
+# config provider tambahan (berisi key), contohnya tetap ikut
+providers.json
+!providers.example.json
+providers.test.json
+
+# arsip cerita milik Djati
+/data
+
+# hasil tes lokal
+/tests/*.json
+/tests/*.txt
+/tests/ui.js
+
+# log lokal
+/logs/*.txt
+/logs/*.log

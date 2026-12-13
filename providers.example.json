@@ -1,0 +1,40 @@
+{
+  "_cara_pakai": "Salin file ini menjadi providers.json di folder yang sama dengan cs.env, lalu isi key-nya. providers.json sudah masuk .gitignore jadi key tidak akan ikut ter-commit.",
+  "_kind": "openai = endpoint OpenAI-compatible apa pun (DeepSeek, Groq, OpenRouter, Mistral, Together, Ollama, 9Router lokal). anthropic = api.anthropic.com. gemini = generativelanguage.googleapis.com.",
+  "_key": "Pakai keyEnv supaya key dibaca dari environment variable dan tidak perlu ditulis di file. Kalau mau langsung tulis key di file, ganti keyEnv jadi key.",
+  "_chain": "Urutan fallback lintas provider. Tanpa ini, chain diambil dari CS_MODEL dan CS_MODEL_FALLBACK saja, jadi perilakunya sama seperti sebelum fitur provider ada.",
+  "_cara_panggil": "Di form UI atau field model, tulis nama@model, misalnya gemini@gemini-2.5-flash. Garis miring juga jalan (gemini/gemini-2.5-flash) selama namanya terdaftar di bawah.",
+  "chain": [
+    "gemini@gemini-2.5-flash",
+    "claude@claude-sonnet-4-5",
+    "deepseek@deepseek-chat"
+  ],
+  "providers": {
+    "gemini": {
+      "kind": "gemini",
+      "keyEnv": "GEMINI_API_KEY",
+      "models": ["gemini-2.5-flash", "gemini-2.5-pro"]
+    },
+    "claude": {
+      "kind": "anthropic",
+      "keyEnv": "ANTHROPIC_API_KEY",
+      "models": ["claude-sonnet-4-5", "claude-haiku-4-5"]
+    },
+    "deepseek": {
+      "kind": "openai",
+      "endpoint": "https://api.deepseek.com/v1",
+      "keyEnv": "DEEPSEEK_API_KEY",
+      "models": ["deepseek-chat", "deepseek-reasoner"]
+    },
+    "groq": {
+      "kind": "openai",
+      "endpoint": "https://api.groq.com/openai/v1",
+      "keyEnv": "GROQ_API_KEY"
+    },
+    "openrouter": {
+      "kind": "openai",
+      "endpoint": "https://openrouter.ai/api/v1",
+      "keyEnv": "OPENROUTER_API_KEY"
+    }
+  }
+}
