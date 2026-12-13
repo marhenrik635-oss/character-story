@@ -55,6 +55,20 @@ UI, humanize, scan, dan arsip D1 tetap jalan, tapi generate membalas
 Untuk tes lokal, salin `.dev.vars.example` jadi `.dev.vars`, isi endpoint
 `http://127.0.0.1:20128/v1` dan key 9Router lokal, lalu `npx wrangler dev --local`.
 
+### Kunci API dari website (BYOK)
+
+Di tab **Setelan** ada kolom Jenis API, Endpoint/Base URL, API Key, dan Model.
+Key yang diisi di situ cuma disimpan di `localStorage` browser itu sendiri,
+dikirim per-request (`byokEndpoint`, `byokKey`, `byokKind`, `byokModel`) ke
+Worker/binary, lalu diteruskan ke provider. Server tidak menyimpan key itu di
+D1, arsip, atau log, jadi generate online jalan tanpa `wrangler secret put`.
+Saat kolom BYOK terisi, server cuma mencoba satu model BYOK itu (fallback
+chain server dimatikan), supaya key tidak nyasar ke endpoint lain. Endpoint
+wajib `https://`, kecuali `http://127.0.0.1`/`localhost` buat binary lokal.
+Kosongkan semua kolom BYOK buat balik ke secret server (`CS_ENDPOINT` /
+`CS_API_KEY`). Tombol **Tes koneksi** memanggil `POST /api/diagnose` dengan
+key browser yang sama.
+
 Config dibaca dari `cs.env` (endpoint, token, model, fallback, port, folder arsip) atau
 environment variable dengan nama sama. Prioritas: env > `cs.env` > default di binary.
 Mulai dari `cs.env.example`: salin jadi `cs.env`, lalu isi `CS_ENDPOINT` dan `CS_API_KEY`.

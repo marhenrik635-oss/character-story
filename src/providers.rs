@@ -379,6 +379,66 @@ pub fn extract(kind: Kind, body: &str) -> String {
     }
 }
 
+/// Provider "bawa kunci sendiri" (BYOK) dari browser: endpoint, key, kind, dan
+/// model yang user ketik di halaman Setelan, dikirim per-request di body JSON
+/// (`byokEndpoint`, `byokKey`, `byokKind`, `byokModel`). Tidak pernah disimpan
+/// server, D1, arsip, atau log. Semua field kosong berarti tidak ada BYOK dan
+/// caller pakai config server seperti biasa.
+pub fn byok_from(v: &Value) -> Result<Option<(Provider, String)>, String> {
+    let get = |k: &str| {
+        v[k]
+            .as_str()
+            .unwrap_or("")
+            .trim()
+            .trim_end_matches('/')
+            .trim()
+            .to_string()
+    };
+    let key = get("byokKey");
+    let endpoint = get("byokEndpoint");
+    let kind_raw = get("byokKind");
+    let model = get("byokModel");
+    if key.is_empty() && endpoint.is_empty() && kind_raw.is_empty() && model.is_empty() {
+        return Ok(None);
+    }
+    if key.is_empty() {
+        return Err(
+            "API Key browser masih kosong. Isi kolom API Key di tab Setelan, atau kosongkan semua kolom kunci itu"
+                .to_string(),
+        );
+    }
+    if key.len() > 1024 || key.chars().any(|c| c.is_whitespace()) {
+        return Err("API Key browser tidak valid (terlalu panjang atau mengandung spasi)".to_string());
+    }
+    if endpoint.len() > 512 {
+        return Err("Endpoint browser terlalu panjang".to_string());
+    }
+    if !endpoint.is_empty() {
+        let local = endpoint.starts_with("http://127.0.0.1") || endpoint.starts_with("http://localhost");
+        if !endpoint.starts_with("https://") && !local {
+            return Err(
+                "Endpoint browser harus https:// (http:// hanya boleh untuk 127.0.0.1/localhost), biar key-nya tidak terkirim polos"
+                    .to_string(),
+            );
+        }
+    }
+    let kind = Kind::parse(&kind_raw);
+    Ok(Some((
+        Provider::new("browser", kind, &endpoint, &key, Vec::new()),
+        strip_provider(model),
+    )))
+}
+
+/// Buang awalan `nama@` dari id model (format daftar server), sisanya id asli
+/// buat endpoint browser. Id bergaris miring seperti `tokenharbor/deepseek...`
+/// tidak disentuh karena tidak ada `@`.
+pub fn strip_provider(model: String) -> String {
+    match model.rsplit_once('@') {
+        Some((_, tail)) if !tail.trim().is_empty() => tail.trim().to_string(),
+        _ => model.trim().to_string(),
+    }
+}
+
 /// Alasan kegagalan yang khas per provider, biar pesan errornya bisa dibaca.
 pub fn hint(kind: Kind, status: u16, body: &str) -> Option<&'static str> {
     let b = body.to_ascii_lowercase();

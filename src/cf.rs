@@ -158,6 +158,44 @@ fn with_override(models: &[String], over: &str) -> Vec<String> {
     out
 }
 
+/// Terapkan kunci dari browser (tab Setelan) ke salinan config. Key cuma lewat
+/// request ini, tidak disimpan di mana pun. Saat BYOK aktif, fallback chain
+/// dan provider server dimatikan total: yang dicoba cuma satu model BYOK,
+/// supaya key user tidak nyasar ke endpoint server dan errornya tidak ribut.
+fn apply_byok(base: &WCfg, v: &Value) -> std::result::Result<(WCfg, bool), String> {
+    match crate::providers::byok_from(v) {
+        Err(e) => Err(e),
+        Ok(None) => Ok((base.clone(), false)),
+        Ok(Some((prov, byok_model))) => {
+            let mut c = base.clone();
+            c.endpoint = prov.endpoint.clone();
+            c.registry.default = prov;
+            c.registry.named.clear();
+            c.registry.chain.clear();
+            c.fallbacks.clear();
+            c.providers_first = false;
+            let m = if !byok_model.is_empty() {
+                byok_model
+            } else {
+                crate::providers::strip_provider(s(v, "model"))
+            };
+            if !m.is_empty() {
+                c.model = m;
+            }
+            Ok((c, true))
+        }
+    }
+}
+
+fn models_for(cfg: &WCfg, v: &Value, byok: bool) -> Vec<String> {
+    let list = model_list(cfg);
+    if byok {
+        list.into_iter().take(1).collect()
+    } else {
+        with_override(&list, &s(v, "model"))
+    }
+}
+
 fn registry_info(cfg: &WCfg) -> Vec<Value> {
     let d = &cfg.registry.default;
     let mut out = vec![json!({
@@ -503,7 +541,7 @@ fn verdict(status: u16, body: &str, has_content: bool) -> (&'static str, &'stati
         );
     }
     if status == 401 {
-        return ("token gateway salah", "cek CS_API_KEY di Worker secrets");
+        return ("token gateway salah", "cek API Key di tab Setelan website atau di Worker secrets");
     }
     if status == 403 || b.contains("1010") {
         return (
@@ -537,7 +575,7 @@ async fn chat(
         let p = cfg.registry.provider(&target);
         if p.key.is_empty() {
             errs.push(format!(
-                "{}: provider \"{}\" belum punya key (isi secrets Worker atau CS_API_KEY)",
+                "{}: provider \"{}\" belum punya key (isi tab Setelan di website, atau secret Worker)",
                 m, p.name
             ));
             continue;
@@ -669,11 +707,16 @@ async fn handle_generate(cfg: &WCfg, env: &Env, body: &str) -> Value {
             return json!({"ok": false, "error": format!("body bukan JSON valid: {}", e)})
         }
     };
+    let (cfg_owned, byok) = match apply_byok(cfg, &v) {
+        Ok(x) => x,
+        Err(e) => return json!({"ok": false, "error": e}),
+    };
+    let cfg = &cfg_owned;
     let variants = num(&v, "variants", 1).clamp(1, 4);
     let pass2 = v["pass2"].as_bool().unwrap_or(true);
     let temp = v["temperature"].as_f64().unwrap_or(0.95);
     let max_tokens = num(&v, "max_tokens", 9000).clamp(2000, 32000);
-    let models = with_override(&model_list(cfg), &s(&v, "model"));
+    let models = models_for(cfg, &v, byok);
 
     let rows = lib_all(env).await.unwrap_or_default();
 
@@ -750,6 +793,11 @@ async fn handle_rewrite(cfg: &WCfg, body: &str) -> Value {
     if text.trim().is_empty() {
         return json!({"ok": false, "error": "teks kosong"});
     }
+    let (cfg_owned, byok) = match apply_byok(cfg, &v) {
+        Ok(x) => x,
+        Err(e) => return json!({"ok": false, "error": e}),
+    };
+    let cfg = &cfg_owned;
     let lang = s(&v, "language");
     let language = if lang.is_empty() {
         "indonesian".to_string()
@@ -758,7 +806,7 @@ async fn handle_rewrite(cfg: &WCfg, body: &str) -> Value {
     };
     match chat(
         cfg,
-        &with_override(&model_list(cfg), &s(&v, "model")),
+        &models_for(cfg, &v, byok),
         &prompt::rewrite_system(&language),
         &prompt::rewrite_user(&text),
         num(&v, "max_tokens", 9000).clamp(2000, 32000),
@@ -837,7 +885,17 @@ async fn diagnose(cfg: &WCfg) -> Value {
     let mut rows: Vec<Value> = Vec::new();
     let mut working: Vec<String> = Vec::new();
 
-    for m in model_list(cfg) {
+    let list = model_list(cfg);
+    if list.is_empty() {
+        return json!({
+            "ok": false,
+            "summary": "Model belum diisi. Isi kolom Model di tab Setelan, atau ambil daftar model dulu.",
+            "working": working,
+            "rows": rows,
+            "endpoint": cfg.endpoint,
+        });
+    }
+    for m in list {
         let target = cfg.registry.resolve(&m);
         let p = cfg.registry.provider(&target);
         if p.key.is_empty() {
@@ -974,6 +1032,28 @@ pub async fn main(mut req: Request, env: Env, _ctx: Context) -> Result<Response>
                 let out = handle_rewrite(&cfg, &body).await;
                 let code = if out["ok"] == json!(true) { 200 } else { 502 };
                 json_resp(&out, code)
+            }
+            // Varian POST buat BYOK: body boleh berisi byokEndpoint/byokKey/
+            // byokKind/byokModel dari tab Setelan. Tanpa itu sama seperti GET.
+            "/api/models" => {
+                let v: Value = serde_json::from_str(&body).unwrap_or(json!({}));
+                match apply_byok(&cfg, &v) {
+                    Ok((eff, _)) => {
+                        let out = handle_models(&eff).await;
+                        json_resp(&out, 200)
+                    }
+                    Err(e) => json_resp(&json!({"ok": false, "error": e}), 400),
+                }
+            }
+            "/api/diagnose" => {
+                let v: Value = serde_json::from_str(&body).unwrap_or(json!({}));
+                match apply_byok(&cfg, &v) {
+                    Ok((eff, _)) => {
+                        let out = diagnose(&eff).await;
+                        json_resp(&out, 200)
+                    }
+                    Err(e) => json_resp(&json!({"ok": false, "error": e}), 400),
+                }
             }
             "/api/humanize" => {
                 let v: Value = serde_json::from_str(&body).unwrap_or(json!({}));

@@ -88,6 +88,7 @@ pub const INDEX: &str = r##"<!DOCTYPE html>
   <div style="margin-left:auto;display:flex;gap:16px;align-items:center;font-size:12px">
     <div><span class="dot" id="dot"></span><span id="statusText">menghubungi server...</span></div>
     <div class="muted">arsip: <b id="libCount">0</b></div>
+    <div><button class="ghost" id="headKey" type="button" title="Buka tab Setelan buat isi API Key">key: server</button></div>
   </div>
 </header>
 
@@ -241,6 +242,37 @@ pub const INDEX: &str = r##"<!DOCTYPE html>
   <!-- ================================================= SETELAN -->
   <section class="tab" id="tab-set">
     <div class="card">
+      <h3>Kunci API kamu sendiri (dari browser)</h3>
+      <div class="sub" style="margin-bottom:8px">Isi endpoint dan API Key di sini kalau mau pakai key sendiri, nggak usah utak-atik secret server. Key-nya cuma disimpan di <b>browser/device ini</b> (localStorage), dikirim per-request ke server ini lalu diteruskan ke provider kamu. Tidak disimpan di server, D1, arsip, atau git. Kosongkan semua kolom ini kalau mau pakai key server. Jangan isi di komputer/tempai bersama yaa.</div>
+      <div class="row">
+        <div><label>Jenis API</label>
+          <select id="k_kind">
+            <option value="openai">OpenAI-compatible (DeepSeek, Groq, OpenRouter, gateway)</option>
+            <option value="anthropic">Anthropic / Claude</option>
+            <option value="gemini">Gemini / Google AI Studio</option>
+          </select>
+        </div>
+        <div><label>Model (opsional, kosongkan buat pakai pilihan di tab Generator)</label>
+          <input id="k_model" placeholder="deepseek-chat" autocomplete="off" spellcheck="false">
+        </div>
+      </div>
+      <label>Endpoint / Base URL</label>
+      <input id="k_endpoint" placeholder="https://api.deepseek.com/v1" autocomplete="off" spellcheck="false">
+      <div class="sub" id="k_hint" style="margin-top:4px"></div>
+      <label>API Key</label>
+      <input id="k_key" type="password" placeholder="tempel API key kamu di sini" autocomplete="off" spellcheck="false">
+      <label style="display:flex;align-items:center;gap:8px">
+        <input type="checkbox" id="k_show" style="width:auto">
+        <span style="color:var(--ink)">tampilkan key yang diketik</span>
+      </label>
+      <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn" id="btnKeySave" type="button">Simpan di browser ini</button>
+        <button class="ghost" id="btnKeyTest" type="button">Tes koneksi</button>
+        <button class="ghost" id="btnKeyClear" type="button">Hapus key dari browser</button>
+      </div>
+      <div class="sub" id="keyStatus" style="margin-top:8px"></div>
+      <div id="keyResult" style="margin-top:8px"></div>
+      <div class="sep"></div>
       <h3>Status server</h3>
       <div class="kv" id="cfgInfo"></div>
       <div class="sep"></div>
@@ -270,12 +302,59 @@ const $ = (id) => document.getElementById(id);
 let LAST = null;
 const currentModel = () => ((($('f_model') && $('f_model').value) || ($('s_model') && $('s_model').value) || '')).trim();
 
+/* ---------------------------------------------------------- kunci API browser (BYOK) */
+const BYOK_KEY = 'cs_byok_v1';
+function byokFields() {
+  const g = (id) => { const e = $(id); return e ? e.value.trim() : ''; };
+  return { byokEndpoint: g('k_endpoint'), byokKey: g('k_key'), byokKind: g('k_kind') || 'openai', byokModel: g('k_model') };
+}
+function hasByokInput(f) { f = f || byokFields(); return !!(f.byokKey || f.byokEndpoint || f.byokModel); }
+function withByok(body) { const f = byokFields(); if (hasByokInput(f)) Object.assign(body, f); return body; }
+function savedByok() { try { return JSON.parse(localStorage.getItem(BYOK_KEY) || '{}') || {}; } catch (e) { return {}; } }
+function refreshKeyStatus() {
+  const f = byokFields();
+  const sv = savedByok();
+  const same = f.byokKey && f.byokKey === (sv.byokKey || '') && f.byokEndpoint === (sv.byokEndpoint || '') &&
+    f.byokKind === (sv.byokKind || 'openai') && f.byokModel === (sv.byokModel || '');
+  let msg, head;
+  if (f.byokKey && same) { msg = 'key browser aktif dan tersimpan di browser ini. generate, rewrite, ambil model, dan diagnosa pakai key ini.'; head = 'key: browser'; }
+  else if (f.byokKey) { msg = 'key terisi tapi belum disimpan ke browser. tetap dipakai buat request sekarang, klik Simpan biar nggak hilang pas halaman di-refresh.'; head = 'key: browser (belum disimpan)'; }
+  else if (sv.byokKey) { msg = 'ada key tersimpan di browser ini, tapi kolom API Key lagi kosong. isi lagi atau klik Hapus key dari browser.'; head = 'key: server'; }
+  else { msg = 'belum ada key browser, generate pakai key server (secret Worker / cs.env).'; head = 'key: server'; }
+  if ($('keyStatus')) $('keyStatus').textContent = msg;
+  if ($('headKey')) $('headKey').textContent = head;
+}
+function updateKindHint() {
+  const kind = ($('k_kind') && $('k_kind').value) || 'openai';
+  const conf = {
+    openai: ['https://api.deepseek.com/v1', 'deepseek-chat', 'base URL saja, tanpa /chat/completions. contoh: DeepSeek https://api.deepseek.com/v1, OpenRouter https://openrouter.ai/api/v1, gateway https://std.ai.id/v1'],
+    anthropic: ['https://api.anthropic.com', 'claude-sonnet-4-5', 'Claude langsung ke Anthropic, endpoint tanpa /v1/messages.'],
+    gemini: ['https://generativelanguage.googleapis.com', 'gemini-2.5-flash', 'Gemini langsung, key dari Google AI Studio.']
+  }[kind] || [];
+  if ($('k_endpoint')) $('k_endpoint').placeholder = conf[0] || '';
+  if ($('k_model')) $('k_model').placeholder = conf[1] || '';
+  if ($('k_hint')) $('k_hint').textContent = conf[2] || '';
+}
+function fillKeyFields() {
+  const sv = savedByok();
+  if (sv.byokEndpoint) $('k_endpoint').value = sv.byokEndpoint;
+  if (sv.byokKey) $('k_key').value = sv.byokKey;
+  if (sv.byokModel) $('k_model').value = sv.byokModel;
+  if (sv.byokKind) $('k_kind').value = sv.byokKind;
+  updateKindHint();
+  refreshKeyStatus();
+}
+
 async function loadModelList() {
   const sel = $('f_model');
   if (!sel) return;
-  const out = await (await fetch('/api/models')).json();
+  const out = hasByokInput() ? await post('/api/models', byokFields()) : await (await fetch('/api/models')).json();
   const note = $('modelNote');
-  if (!out.ok) { note.textContent = 'gagal ambil daftar model: ' + (out.error || ''); return; }
+  if (!out.ok) {
+    const srcErr = (out.sources && out.sources[0] && out.sources[0].error) || '';
+    note.textContent = 'gagal ambil daftar model: ' + (out.error || srcErr || 'endpoint/key belum jalan');
+    return;
+  }
   const cur = sel.value;
   sel.innerHTML = '<option value="">default server</option>';
   out.models.forEach(m => {
@@ -381,7 +460,7 @@ function collect() {
   body.pass2 = $('f_pass2').checked;
   const m = currentModel();
   if (m) body.model = m;
-  return body;
+  return withByok(body);
 }
 
 $('btnGen').onclick = async () => {
@@ -591,7 +670,7 @@ $('btnRewrite').onclick = async () => {
   const body = { text: text };
   const m = currentModel();
   if (m) body.model = m;
-  const out = await post('/api/rewrite', body);
+  const out = await post('/api/rewrite', withByok(body));
   $('btnRewrite').disabled = false;
   if (!out.ok) { log('humLog', 'gagal: ' + out.error); return; }
   $('h_out').value = out.story;
@@ -729,11 +808,41 @@ $('btnSim').onclick = async () => {
 };
 
 /* ---------------------------------------------------------- setelan */
+$('btnKeySave').onclick = () => {
+  const f = byokFields();
+  const box = $('keyResult'); box.innerHTML = '';
+  if (!f.byokKey) { box.appendChild(el('div', 'err', 'API Key masih kosong, belum ada yang disimpan.')); return; }
+  localStorage.setItem(BYOK_KEY, JSON.stringify(f));
+  refreshKeyStatus();
+  box.appendChild(el('div', 'chip good', 'tersimpan di browser ini saja, bukan di server'));
+};
+$('btnKeyClear').onclick = () => {
+  localStorage.removeItem(BYOK_KEY);
+  ['k_endpoint', 'k_key', 'k_model'].forEach(id => { $(id).value = ''; });
+  refreshKeyStatus();
+  const box = $('keyResult'); box.innerHTML = '';
+  box.appendChild(el('div', 'chip gray', 'key browser dihapus, generate balik pakai key server'));
+};
+$('btnKeyTest').onclick = async () => {
+  const box = $('keyResult'); box.innerHTML = '';
+  box.innerHTML = '<div class="sub"><span class="spinner"></span> ngetes endpoint + key ini...</div>';
+  const out = await post('/api/diagnose', withByok({}));
+  box.innerHTML = '';
+  if (!out.ok && out.error) { box.appendChild(el('div', 'err', out.error)); return; }
+  box.appendChild(el('div', out.ok ? 'chip good' : 'chip bad', out.summary || 'tidak ada hasil'));
+  (out.rows || []).forEach(r => {
+    box.appendChild(el('div', 'mono muted', r.model + ' [' + r.provider + '] HTTP ' + r.status + ' ' + r.verdict + ' - ' + r.hint));
+  });
+};
+$('k_show').onchange = () => { $('k_key').type = $('k_show').checked ? 'text' : 'password'; };
+$('k_kind').onchange = () => { updateKindHint(); refreshKeyStatus(); };
+['k_endpoint', 'k_key', 'k_model'].forEach(id => { $(id).oninput = refreshKeyStatus; });
+$('headKey').onclick = () => document.querySelector('nav button[data-tab="set"]').click();
 $('btnHealth').onclick = loadHealth;
 $('btnDiagnose').onclick = async () => {
   const box = $('diagOut');
   box.innerHTML = '<div class="sub"><span class="spinner"></span> ngetes satu per satu model di fallback chain, bisa 1-2 menit</div>';
-  const out = await (await fetch('/api/diagnose')).json();
+  const out = await post('/api/diagnose', withByok({}));
   box.innerHTML = '';
   box.appendChild(el('div', out.ok ? 'chip good' : 'chip bad', out.summary));
   const t = el('table');
@@ -759,7 +868,7 @@ $('btnDiagnose').onclick = async () => {
 };
 $('btnModels').onclick = async () => {
   $('modelsOut').textContent = 'mengambil daftar model...';
-  const out = await (await fetch('/api/models')).json();
+  const out = await post('/api/models', withByok({}));
   const box = $('modelsOut');
   box.innerHTML = '';
   if (!out.ok) { box.appendChild(el('div', 'err', out.error)); return; }
@@ -792,6 +901,7 @@ $('btnFill').onclick = () => {
 
 $('btnLoadModels').onclick = loadModelList;
 
+fillKeyFields();
 loadHealth();
 loadModelList();
 </script>

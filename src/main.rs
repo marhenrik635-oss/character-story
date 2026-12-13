@@ -149,7 +149,7 @@ fn chat(
         let p = cfg.registry.provider(&target);
         if p.key.is_empty() {
             errs.push(format!(
-                "{}: provider \"{}\" belum punya key (isi providers.json atau CS_API_KEY)",
+                "{}: provider \"{}\" belum punya key (isi tab Setelan di website, providers.json, atau CS_API_KEY)",
                 m, p.name
             ));
             continue;
@@ -437,6 +437,43 @@ fn with_override(models: &[String], over: &str) -> Vec<String> {
     out
 }
 
+/// Terapkan kunci dari browser (tab Setelan) ke salinan config. Key cuma lewat
+/// request ini, tidak disimpan di arsip atau log mana pun. Saat BYOK aktif,
+/// fallback chain dan provider server dimatikan: cuma satu model BYOK dicoba.
+fn apply_byok(base: &Cfg, v: &Value) -> Result<(Cfg, bool), String> {
+    match providers::byok_from(v) {
+        Err(e) => Err(e),
+        Ok(None) => Ok((base.clone(), false)),
+        Ok(Some((prov, byok_model))) => {
+            let mut c = base.clone();
+            c.endpoint = prov.endpoint.clone();
+            c.registry.default = prov;
+            c.registry.named.clear();
+            c.registry.chain.clear();
+            c.fallbacks.clear();
+            c.providers_first = false;
+            let m = if !byok_model.is_empty() {
+                byok_model
+            } else {
+                providers::strip_provider(s(v, "model"))
+            };
+            if !m.is_empty() {
+                c.model = m;
+            }
+            Ok((c, true))
+        }
+    }
+}
+
+fn models_for(cfg: &Cfg, v: &Value, byok: bool) -> Vec<String> {
+    let list = model_list(cfg);
+    if byok {
+        list.into_iter().take(1).collect()
+    } else {
+        with_override(&list, &s(v, "model"))
+    }
+}
+
 fn max_similarity(cfg: &Cfg, text: &str) -> (f64, String) {
 
     let mut worst = 0.0f64;
@@ -464,12 +501,16 @@ fn handle_generate(cfg: &Cfg, body: &str) -> Value {
             return json!({"ok": false, "error": format!("body bukan JSON valid: {}", e)})
         }
     };
+    let (cfg_owned, byok) = match apply_byok(cfg, &v) {
+        Ok(x) => x,
+        Err(e) => return json!({"ok": false, "error": e}),
+    };
+    let cfg = &cfg_owned;
     let variants = num(&v, "variants", 1).clamp(1, 4);
     let pass2 = v["pass2"].as_bool().unwrap_or(true);
     let temp = v["temperature"].as_f64().unwrap_or(0.95);
     let max_tokens = num(&v, "max_tokens", 9000).clamp(2000, 32000);
-    let models = model_list(cfg);
-    let models = with_override(&models, &s(&v, "model"));
+    let models = models_for(cfg, &v, byok);
 
     let mut results: Vec<Value> = Vec::new();
     let mut errors: Vec<String> = Vec::new();
@@ -546,6 +587,11 @@ fn handle_rewrite(cfg: &Cfg, body: &str) -> Value {
     if text.trim().is_empty() {
         return json!({"ok": false, "error": "teks kosong"});
     }
+    let (cfg_owned, byok) = match apply_byok(cfg, &v) {
+        Ok(x) => x,
+        Err(e) => return json!({"ok": false, "error": e}),
+    };
+    let cfg = &cfg_owned;
     let lang = s(&v, "language");
     let language = if lang.is_empty() {
         "indonesian".to_string()
@@ -554,7 +600,7 @@ fn handle_rewrite(cfg: &Cfg, body: &str) -> Value {
     };
     match chat(
         cfg,
-        &with_override(&model_list(cfg), &s(&v, "model")),
+        &models_for(cfg, &v, byok),
         &prompt::rewrite_system(&language),
         &prompt::rewrite_user(&text),
         num(&v, "max_tokens", 9000).clamp(2000, 32000),
@@ -766,7 +812,7 @@ fn verdict(status: u16, body: &str, has_content: bool) -> (&'static str, &'stati
         );
     }
     if status == 401 {
-        return ("token gateway salah", "cek CS_API_KEY di cs.env");
+        return ("token gateway salah", "cek API Key di tab Setelan website atau CS_API_KEY di cs.env");
     }
     if status == 403 || b.contains("1010") {
         return (
@@ -788,7 +834,17 @@ fn diagnose(cfg: &Cfg) -> Value {
     let mut rows: Vec<Value> = Vec::new();
     let mut working: Vec<String> = Vec::new();
 
-    for m in model_list(cfg) {
+    let list = model_list(cfg);
+    if list.is_empty() {
+        return json!({
+            "ok": false,
+            "summary": "Model belum diisi. Isi kolom Model di tab Setelan, atau ambil daftar model dulu.",
+            "working": working,
+            "rows": rows,
+            "endpoint": cfg.endpoint,
+        });
+    }
+    for m in list {
         let target = cfg.registry.resolve(&m);
         let p = cfg.registry.provider(&target);
         if p.key.is_empty() {
@@ -973,6 +1029,21 @@ fn route(cfg: &Cfg, mut req: tiny_http::Request) {
                 let out = handle_rewrite(cfg, &body);
                 let code = if out["ok"] == json!(true) { 200 } else { 502 };
                 respond_json(req, code, out);
+            }
+            // Varian POST buat BYOK dari tab Setelan. Tanpa field byok*, sama seperti GET.
+            "/api/models" => {
+                let v: Value = serde_json::from_str(&body).unwrap_or(json!({}));
+                match apply_byok(cfg, &v) {
+                    Ok((eff, _)) => respond_json(req, 200, handle_models(&eff)),
+                    Err(e) => respond_json(req, 400, json!({"ok": false, "error": e})),
+                }
+            }
+            "/api/diagnose" => {
+                let v: Value = serde_json::from_str(&body).unwrap_or(json!({}));
+                match apply_byok(cfg, &v) {
+                    Ok((eff, _)) => respond_json(req, 200, diagnose(&eff)),
+                    Err(e) => respond_json(req, 400, json!({"ok": false, "error": e})),
+                }
             }
             "/api/humanize" => {
                 let v: Value = serde_json::from_str(&body).unwrap_or(json!({}));
